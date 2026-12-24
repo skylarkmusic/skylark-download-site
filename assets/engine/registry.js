@@ -2,18 +2,18 @@
  * 平台路由表 —— 输入 → 引擎
  * 状态（2026-11-05 探针实测）：live=可解析可下载 / limited=平台风控或需登录（诚实标注）
  */
-import { getVideoId, getPlaylistId, resolveVideo, resolvePlaylist } from './yt.js?v=1795926099';
-import { resolveSoundCloud, searchSoundCloud } from './soundcloud.js?v=1795926099';
-import { getTweetId, resolveTweet } from './twitter.js?v=1795926099';
-import { resolveGeneric } from './generic.js?v=1795926099';
-import { resolveTikTok } from './tiktok.js?v=1795926099';
-import { resolveDailymotion, searchDailymotion } from './dailymotion.js?v=1795926099';
-import { resolveInstagram } from './instagram.js?v=1795926099';
-import { IS_EXT } from '../config.js?v=1795926099';
+import { getVideoId, getPlaylistId, resolveVideo, resolvePlaylist } from './yt.js?v=1798085256';
+import { resolveSoundCloud, searchSoundCloud } from './soundcloud.js?v=1798085256';
+import { getTweetId, resolveTweet } from './twitter.js?v=1798085256';
+import { resolveGeneric } from './generic.js?v=1798085256';
+import { resolveTikTok } from './tiktok.js?v=1798085256';
+import { resolveDailymotion, searchDailymotion } from './dailymotion.js?v=1798085256';
+import { resolveInstagram } from './instagram.js?v=1798085256';
+import { IS_EXT } from '../config.js?v=1798085256';
 
 export const PLATFORMS = [
-  { id: 'youtube', name: 'YouTube', status: 'live', search: true, example: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
-  { id: 'soundcloud', name: 'SoundCloud', status: 'live', search: true, example: 'https://soundcloud.com/forss/flickermood' },
+  { id: 'youtube', name: 'YouTube', status: 'live', search: true, example: 'https://www.youtube.com/watch?v=jNQXAC9IVRw', exampleTitle: 'Me at the zoo' },
+  { id: 'soundcloud', name: 'SoundCloud', status: 'live', search: true, example: 'https://soundcloud.com/forss/flickermood', exampleTitle: 'Flickermood' },
   { id: 'dailymotion', name: 'Dailymotion', status: IS_EXT ? 'live' : 'limited', search: IS_EXT, example: 'https://www.dailymotion.com/video/x8l2csk' },
   { id: 'x', name: 'X', status: 'live', search: false, example: 'https://x.com/SpaceX/status/2104560708969259344' },
   { id: 'tiktok', name: 'TikTok', status: IS_EXT ? 'live' : 'limited', search: false, note: '媒体需浏览器 cookie——安装扩展后即可下载', example: 'https://www.tiktok.com/@tiktok/video/7700680369246358815' },
@@ -35,6 +35,7 @@ export function detectPlatform(input) {
   if (/^https?:\/\//.test(s)) {
     const h = HOST(s);
     if (/(^|\.)soundcloud\.com$|^on\.soundcloud\.com$|^snd\.sc$/.test(h)) return { platform: 'soundcloud', message: '' };
+    if (/(^|\.)dailymotion\.com$|^dai\.ly$/.test(h)) return { platform: 'dailymotion', message: '' };
     if (/(^|\.)x\.com$|(^|\.)twitter\.com$/.test(h)) return { platform: 'x', message: '' };
     if (/(^|\.)tiktok\.com$|^vm\.tiktok\.com$/.test(h)) { const p = PLATFORMS.find((x) => x.id === 'tiktok'); return { platform: 'tiktok', message: p.note, messageKey: p.noteKey }; }
     if (/(^|\.)instagram\.com$/.test(h)) { const p = PLATFORMS.find((x) => x.id === 'instagram'); return { platform: 'instagram', message: p.note, messageKey: p.noteKey }; }

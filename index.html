@@ -8,17 +8,34 @@
   <meta name="description" content="Search, open and download videos and music with the Skylark browser extension.">
   <title>Skylark</title>
   <link rel="icon" href="./assets/skylark.png">
-  <link rel="stylesheet" href="./assets/style.css?v=1795926099">
+  <link rel="stylesheet" href="./assets/style.css?v=1798085256">
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="./index.html">
         <img class="brand-logo" src="./assets/skylark.png" alt="" width="36" height="36">
-        <span>Skylark</span>
+        <span>Skylark</span><small id="installedVersion" dir="ltr" hidden></small>
       </a>
+      <nav class="work-nav" hidden id="workNav" aria-label="Skylark">
+        <button type="button" id="searchViewBtn" aria-controls="searchView" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+          <span data-i18n="tab.search">Search</span>
+        </button>
+        <button type="button" id="recordsViewBtn" aria-controls="recordsView" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h11v15H5V8m3-3v3H5m3-3L5 8m4 4h6m-6 4h6"/></svg>
+          <span data-i18n="records.title">Records</span>
+          <span class="activity-count" id="activityCount" hidden></span>
+        </button>
+      </nav>
       <nav class="topnav" aria-label="Skylark">
         <a class="topnav-btn" id="guideBtn" href="#install" data-i18n="guide.btn">Installation guide</a>
+        <div class="notice-wrap" aria-live="polite">
+          <button type="button" class="update-notice" id="updateBanner" hidden aria-haspopup="dialog" aria-controls="updateDialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+            <span id="updateTitle"></span>
+          </button>
+        </div>
         <div class="lang-wrap">
           <button type="button" class="lang-cur" id="langCur" aria-expanded="false" aria-controls="langMenu">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/></svg>
@@ -36,48 +53,29 @@
       <div class="landing-copy">
         <h1 class="landing-title" data-i18n="landing.title">Download videos and music</h1>
         <p class="landing-desc" data-i18n="landing.desc">Find a video or song, or paste a link. Choose a format and save it with the Skylark extension.</p>
-        <a class="btn btn-primary btn-download" href="./extension.zip?v=2.0.0" download="skylark-extension.zip">
+        <a class="btn btn-primary btn-download" href="./extension.zip?v=2.3.0" download="skylark-extension.zip">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4-4 4 4 4-4M5 16v4h14v-4"/></svg>
           <span data-i18n="landing.dl">Download extension</span>
         </a>
         <p class="landing-note" data-i18n="landing.note">For desktop Chrome and Microsoft Edge</p>
       </div>
 
-      <div class="landing-preview" aria-hidden="true">
-        <div class="preview-window">
-          <div class="preview-toolbar">
-            <img src="./assets/skylark.png" alt="" width="25" height="25">
-            <span>Skylark</span>
-            <div class="preview-window-controls"><i></i><i></i><i></i></div>
-          </div>
-          <div class="preview-body">
-            <div class="preview-url">
-              <svg viewBox="0 0 24 24"><path d="m10 13 4-4m-6 6-1 1a3 3 0 0 1-4-4l4-4a3 3 0 0 1 4 0m2 1 1-1a3 3 0 0 1 4 4l-4 4a3 3 0 0 1-4 0" transform="translate(1 0)"/></svg>
-              <span dir="ltr">soundcloud.com / open-water</span>
-            </div>
-            <div class="preview-track">
-              <div class="preview-cover">
-                <svg viewBox="0 0 24 24"><path d="M5 10v4m3.5-7v10M12 4v16m3.5-13v10m3.5-7v4"/></svg>
-              </div>
-              <div class="preview-track-info" dir="ltr">
-                <span class="preview-track-title">Open Water</span>
-                <span class="preview-track-sub">03:42&nbsp; / &nbsp;SoundCloud</span>
-              </div>
-              <div class="preview-wave"></div>
-            </div>
-            <div class="preview-file" dir="ltr">
-              <span class="preview-file-type">M4A</span>
-              <span class="preview-file-info">AAC <span>·</span> 160 kbps</span>
-              <span class="preview-file-size">4.4 MB</span>
-              <span class="preview-file-action"><svg viewBox="0 0 24 24"><path d="M12 4v11m-4-4 4 4 4-4M5 16v4h14v-4"/></svg></span>
-            </div>
-            <div class="preview-file" dir="ltr">
-              <span class="preview-file-type">M4A</span>
-              <span class="preview-file-info">AAC <span>·</span> 96 kbps</span>
-              <span class="preview-file-size">2.7 MB</span>
-              <span class="preview-file-action"><svg viewBox="0 0 24 24"><path d="M12 4v11m-4-4 4 4 4-4M5 16v4h14v-4"/></svg></span>
+      <div class="landing-preview" aria-hidden="true" dir="ltr">
+        <div class="preview-scene">
+          <span class="quality">4K</span>
+          <div class="preview-caption">
+            <strong>Alpine Dawn</strong>
+            <div class="preview-timeline">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4q0-2 2-1l13 8q1 1 0 2L8 21q-2 1-2-1Z"/></svg>
+              <span>01:24</span><i></i><span>03:42</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
             </div>
           </div>
+        </div>
+        <div class="preview-file">
+          <span class="preview-audio"><svg viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg></span>
+          <div><strong>Alpine Dawn.m4a</strong><small>AAC · 160 kbps · 4.4 MB</small></div>
+          <span class="preview-check"><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></span>
         </div>
       </div>
     </section>
@@ -96,49 +94,111 @@
   </main>
 
   <main class="workspace page" id="workspace" hidden>
-    <section class="update hidden" id="updateBanner" aria-labelledby="updateTitle">
-      <span class="update-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4-4 4 4 4-4M5 16v4h14v-4"/></svg></span>
-      <div class="update-copy" role="status">
-        <strong id="updateTitle"></strong>
-        <span data-i18n="update.instructions">Unzip the new version over the installed folder, then reload Skylark in your browser’s extension manager.</span>
-      </div>
-      <a class="btn btn-ghost btn-sm update-link" id="updateLink" download="skylark-extension.zip" data-i18n="update.download">Download update</a>
-    </section>
-
-    <section class="work-home" aria-labelledby="workTitle">
+    <div class="work-header">
       <h1 id="workTitle" data-i18n="work.title">Find videos and music</h1>
-      <p class="work-sub" data-i18n="work.desc">Search by name or paste a video, track, or playlist link.</p>
-      <form class="search-panel" id="searchForm" autocomplete="off">
-        <label class="sr-only" for="q" data-i18n="search.label">Keyword or media link</label>
-        <div class="searchbox" id="searchbox">
-          <svg class="searchbox-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-          <input id="q" type="text" dir="auto" spellcheck="false" autocomplete="off" placeholder="Search or paste a link" data-i18n-ph="search.ph">
-          <button type="submit" class="btn btn-primary btn-go" id="go" data-i18n="tab.search">Search</button>
-        </div>
-        <div class="search-sources">
-          <span id="scopeLabel" data-i18n="work.source">Search in</span>
-          <div class="scope-toggle" id="scopeToggle" role="group" aria-labelledby="scopeLabel"></div>
-        </div>
-      </form>
-      <div class="workspace-platforms">
-        <span data-i18n="tab.link">Paste a link</span>
-        <ul class="chips" id="chips"></ul>
-      </div>
-      <div class="banner hidden" id="banner" role="alert"></div>
-    </section>
+    </div>
 
-    <section class="section hidden" id="resultsSection" aria-labelledby="resultsTitle">
-      <div class="section-head">
-        <h2 id="resultsTitle" data-i18n="results.title">Search results</h2>
-        <span id="resultCount" class="count" role="status"></span>
-      </div>
-      <div class="grid" id="grid"></div>
-    </section>
+    <div class="work-area" id="searchView">
+      <div class="search-pane" id="searchPane">
+        <section class="work-home" aria-labelledby="workTitle">
+          <form class="search-panel" id="searchForm" autocomplete="off">
+            <label class="sr-only" for="q" data-i18n="search.label">Keyword or media link</label>
+            <div class="searchbox" id="searchbox">
+              <svg class="searchbox-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+              <input id="q" type="text" dir="auto" spellcheck="false" autocomplete="off" placeholder="Search or paste a link" data-i18n-ph="search.ph">
+              <button type="submit" class="btn btn-primary btn-go" id="go" data-i18n="tab.search">Search</button>
+            </div>
+            <div class="search-sources">
+              <span id="scopeLabel" data-i18n="work.source">Search in</span>
+              <div class="scope-toggle" id="scopeToggle" role="group" aria-labelledby="scopeLabel"></div>
+            </div>
+          </form>
+          <div class="workspace-platforms">
+            <span data-i18n="tab.link">Paste a link</span>
+            <ul class="chips" id="chips"></ul>
+          </div>
+          <div class="banner hidden" id="banner" role="alert"></div>
+        </section>
 
-    <section class="section hidden" id="mediaSection" aria-label="Media">
-      <div class="media-card" id="mediaCard"></div>
+        <section class="home-actions" aria-labelledby="homeActionsTitle">
+          <h2 id="homeActionsTitle" data-i18n="home.samples">Try an example link</h2>
+          <div class="home-links" id="homeLinks"></div>
+        </section>
+
+        <section class="results hidden" id="resultsSection" aria-labelledby="resultsTitle">
+          <div class="section-head">
+            <h2 id="resultsTitle" data-i18n="results.title">Search results</h2>
+            <span id="resultCount" class="count" role="status"></span>
+          </div>
+          <div class="result-list" id="grid"></div>
+        </section>
+      </div>
+
+      <section class="detail-pane" id="mediaSection" aria-labelledby="detailTitle">
+        <div class="detail-empty">
+          <span class="empty-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v11M9 18a3 2 0 1 1-3-2 3 2 0 0 1 3 2Zm10-3a3 2 0 1 1-3-2 3 2 0 0 1 3 2Z"/></svg></span>
+          <p data-i18n="detail.empty">Select a result to see download formats</p>
+        </div>
+        <div class="detail-head" id="detailHead" hidden>
+          <h2 id="detailTitle" data-i18n="detail.title">Media details</h2>
+          <button type="button" class="btn btn-ghost btn-sm" id="closeDetail">
+            <svg class="back-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6 6-6-6 6-6"/></svg>
+            <span data-i18n="detail.back">Back</span>
+          </button>
+        </div>
+        <div class="detail-scroll" id="mediaScroll" hidden>
+          <div class="media-card" id="mediaCard"></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="records-view" id="recordsView" aria-labelledby="recordsTitle" hidden>
+      <div class="records-head">
+        <h2 class="sr-only" id="recordsTitle" data-i18n="records.title">Records</h2>
+        <div class="records-controls">
+          <div class="record-tabs">
+            <button type="button" id="downloadsTab" aria-controls="downloadsPanel" aria-pressed="true" data-i18n="sheet.title">Downloads</button>
+            <button type="button" id="recentTab" aria-controls="recentPanel" aria-pressed="false" data-i18n="records.recent">Recently opened</button>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="clearDownloads" data-i18n="records.clearDone" disabled>Clear ended</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="clearRecent" data-i18n="records.clear" hidden disabled>Clear history</button>
+        </div>
+      </div>
+      <div class="records-list" id="downloadsPanel" aria-labelledby="downloadsTab">
+        <p class="records-empty" id="noDownloads" data-i18n="records.noDownloads">Your download tasks appear here</p>
+        <div class="tasks" id="tasks"></div>
+      </div>
+      <div class="records-list" id="recentPanel" aria-labelledby="recentTab" hidden>
+        <p class="records-empty" id="noRecent" data-i18n="records.noRecent">Links you open appear here</p>
+        <div id="recentItems"></div>
+      </div>
     </section>
   </main>
+
+  <dialog id="updateDialog" aria-labelledby="updateHeading">
+    <div class="update-art">
+      <button class="dismiss" id="dismissUpdate" type="button">
+        <span class="sr-only" data-i18n="update.later">Later</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+      </button>
+      <img src="./assets/skylark.png" alt="" width="54" height="54">
+    </div>
+    <div class="update-content">
+      <h2 id="updateHeading"></h2>
+      <div class="version-path" dir="ltr"><span id="oldVersion"></span><span aria-hidden="true">→</span><strong id="newVersion"></strong></div>
+      <ol class="update-steps">
+        <li data-i18n="guide.s1t">Download &amp; unzip</li>
+        <li data-i18n="update.replace">Replace the files in the original Skylark folder.</li>
+        <li data-i18n="update.reload">Reload Skylark in the extensions manager and check the version.</li>
+      </ol>
+      <p id="updateError" role="alert" hidden></p>
+      <div class="update-actions">
+        <button type="button" class="btn btn-ghost" id="laterUpdate" data-i18n="update.later">Later</button>
+        <a class="btn btn-primary" id="updateLink" download="skylark-extension.zip" data-i18n="update.download">Download update</a>
+        <button type="button" class="btn btn-primary" id="openManager" data-i18n="update.manage" hidden>Open extensions</button>
+      </div>
+    </div>
+  </dialog>
 
   <footer class="footer">
     <div class="footer-inner">
@@ -147,22 +207,8 @@
     </div>
   </footer>
 
-  <aside class="sheet hidden" id="sheet" aria-labelledby="sheetTitle">
-    <div class="sheet-head">
-      <h2 id="sheetTitle" data-i18n="sheet.title">Downloads</h2>
-      <div class="sheet-actions">
-        <button type="button" class="btn btn-ghost btn-sm hidden" id="clearDone" data-i18n="sheet.clear">Clear finished</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="hideSheet" data-i18n="sheet.hide">Hide</button>
-      </div>
-    </div>
-    <div class="tasks" id="tasks"></div>
-  </aside>
-  <button type="button" class="sheet-fab hidden" id="sheetFab" aria-labelledby="sheetTitle" aria-controls="sheet">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4-4 4 4 4-4M5 16v4h14v-4"/></svg>
-    <span class="sheet-fab-badge" id="sheetFabBadge" aria-hidden="true"></span>
-  </button>
   <div class="toast hidden" id="toast" role="status"></div>
 
-  <script type="module" src="./assets/app.js?v=1795926099"></script>
+  <script type="module" src="./assets/app.js?v=1798085256"></script>
 </body>
 </html>

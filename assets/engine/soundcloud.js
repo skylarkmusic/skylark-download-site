@@ -6,7 +6,7 @@
  *   init(EXT-X-MAP) + 分段顺序拼接 = 合法 m4a，无需转封装
  * - 搜索：api-v2 search/tracks
  */
-import { relayFetch, relayText, relayJson, canonicalizeUrl } from './relay.js?v=1795926099';
+import { relayFetch, relayText, relayJson, canonicalizeUrl } from './relay.js?v=1798085256';
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 const API = 'https://api-v2.soundcloud.com';
@@ -119,18 +119,28 @@ function trackToInfo(t) {
   return info;
 }
 
+export async function soundCloudPlaylistUrl(format, signal) {
+  const clientId = await getClientId(signal);
+  const api = new URL(format.hlsApiUrl);
+  api.searchParams.set('client_id', clientId);
+  const playlist = await relayJson(api.href, {
+    headers: { 'x-relay-ua': UA },
+    signal: signal ?? AbortSignal.timeout(20000),
+  });
+  return playlist.url;
+}
+
 /** 把 audioFormat 的 hlsApiUrl 展开成可执行下载计划 {initUrl, segmentUrls[]}（经中转取 playlist JSON 与 m3u8） */
 export async function expandHlsPlan(fmt, signal) {
   if (fmt.initUrl) return fmt;
-  const cid = await getClientId(signal);
-  const pl = await relayJson(`${fmt.hlsApiUrl}?client_id=${cid}`, { headers: { 'x-relay-ua': UA }, signal: signal ?? AbortSignal.timeout(20000) });
-  const m3u8 = await relayText(pl.url, { headers: { 'x-relay-ua': UA }, signal: signal ?? AbortSignal.timeout(20000) });
+  const playlistUrl = await soundCloudPlaylistUrl(fmt, signal);
+  const m3u8 = await relayText(playlistUrl, { headers: { 'x-relay-ua': UA }, signal: signal ?? AbortSignal.timeout(20000) });
   const lines = m3u8.split('\n').map((l) => l.trim()).filter(Boolean);
   const initUrl = (m3u8.match(/#EXT-X-MAP:URI="([^"]+)"/) || [])[1];
   const segs = lines.filter((l) => !l.startsWith('#') && l !== initUrl)
-    .map((l) => (l.startsWith('http') ? l : new URL(l, pl.url).href));
+    .map((l) => (l.startsWith('http') ? l : new URL(l, playlistUrl).href));
   if (!segs.length) throw Object.assign(new Error('empty hls'), { code: 'SC_HLS', friendly: '音频流分段为空' });
-  fmt.initUrl = initUrl ? (initUrl.startsWith('http') ? initUrl : new URL(initUrl, pl.url).href) : null;
+  fmt.initUrl = initUrl ? (initUrl.startsWith('http') ? initUrl : new URL(initUrl, playlistUrl).href) : null;
   fmt.segmentUrls = segs;
   fmt.segments = segs.length;
   fmt.sizeText = `${segs.length} 段`;

@@ -3,13 +3,15 @@
  * 状态机: idle → searching | parsing → results | media → downloading
  * 网页提供安装入口，扩展提供搜索、解析和下载。
  */
-import { PLATFORMS, detectPlatform, resolveInput, searchPlatform } from './engine/registry.js?v=1795926099';
-import { expandHlsPlan } from './engine/soundcloud.js?v=1795926099';
-import { IS_EXT, UPDATE_URL } from './config.js?v=1795926099';
-import { watchForUpdate } from './updates.js?v=1795926099';
-import { t, getLang, setLang, listLangs, applyI18n } from './i18n.js?v=1795926099';
-import { downloadMedia, downloadMediaToBlob, downloadHls, sanitizeFilename } from './engine/download.js?v=1795926099';
-import { muxVideoAudio, pickAudioForVideo, combinedExtFor, remuxToMp4 } from './engine/mux.js?v=1795926099';
+import { PLATFORMS, detectPlatform, resolveInput, searchPlatform } from './engine/registry.js?v=1798085256';
+import { expandHlsPlan } from './engine/soundcloud.js?v=1798085256';
+import { IS_EXT, UPDATE_URL } from './config.js?v=1798085256';
+import { watchForUpdate } from './updates.js?v=1798085256';
+import { t, getLang, setLang, listLangs, applyI18n } from './i18n.js?v=1798085256';
+import { mountPlayer } from './player.js?v=1798085256';
+import { directPlaybackInfo } from './engine/playback.js?v=1798085256';
+import { downloadMedia, downloadMediaToBlob, downloadHls, sanitizeFilename } from './engine/download.js?v=1798085256';
+import { muxVideoAudio, pickAudioForVideo, combinedExtFor, remuxToMp4 } from './engine/mux.js?v=1798085256';
 
 const PLATFORM_ICONS = {
   youtube: '<path d="M21.6 7.2a3 3 0 0 0-2.1-2.1C17.6 4.6 12 4.6 12 4.6s-5.6 0-7.5.5a3 3 0 0 0-2.1 2.1A31 31 0 0 0 2 12a31 31 0 0 0 .4 4.8 3 3 0 0 0 2.1 2.1c1.9.5 7.5.5 7.5.5s5.6 0 7.5-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 22 12a31 31 0 0 0-.4-4.8ZM10 15.3V8.7l5.7 3.3Z"/>',
@@ -41,9 +43,12 @@ const $ = (id) => document.getElementById(id);
 const el = {
   q: $('q'), go: $('go'), chips: $('chips'), banner: $('banner'),
   resultsSection: $('resultsSection'), resultCount: $('resultCount'), grid: $('grid'),
-  mediaSection: $('mediaSection'), mediaCard: $('mediaCard'),
-  sheet: $('sheet'), tasks: $('tasks'), clearDone: $('clearDone'), hideSheet: $('hideSheet'),
-  sheetFab: $('sheetFab'), sheetFabBadge: $('sheetFabBadge'),
+  searchView: $('searchView'), searchViewBtn: $('searchViewBtn'), recordsView: $('recordsView'), recordsViewBtn: $('recordsViewBtn'),
+  mediaCard: $('mediaCard'), mediaScroll: $('mediaScroll'), detailHead: $('detailHead'), closeDetail: $('closeDetail'),
+  downloadsTab: $('downloadsTab'), recentTab: $('recentTab'), downloadsPanel: $('downloadsPanel'), recentPanel: $('recentPanel'),
+  tasks: $('tasks'), clearDownloads: $('clearDownloads'), noDownloads: $('noDownloads'), activityCount: $('activityCount'),
+  recentItems: $('recentItems'), clearRecent: $('clearRecent'), noRecent: $('noRecent'),
+  homeActionsTitle: $('homeActionsTitle'), homeLinks: $('homeLinks'),
   toast: $('toast'),
 };
 
@@ -84,7 +89,7 @@ function hideBanner() { el.banner.classList.add('hidden'); }
 /* ---------- 可用平台与搜索范围 ---------- */
 function renderChips() {
   const list = IS_EXT ? el.chips : $('landingChips');
-  list.innerHTML = PLATFORMS.filter((p) => p.id !== 'facebook').map((p) => `
+  list.innerHTML = PLATFORMS.filter((p) => p.id !== 'facebook' && !(IS_EXT && p.search)).map((p) => `
     <li class="chip" data-pid="${p.id}">
       <svg viewBox="0 0 24 24" aria-hidden="true">${PLATFORM_ICONS[p.id]}</svg>
       <span>${esc(platformName(p.id))}</span>
@@ -98,14 +103,15 @@ function setSearchScopes() {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'scope-btn';
-    button.textContent = p.name;
+    button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${PLATFORM_ICONS[p.id]}</svg>${esc(p.name)}`;
     button.dataset.scope = p.id;
     button.addEventListener('click', () => {
       if (searchScope === p.id) return;
       searchScope = p.id;
       syncScopes();
+      syncSubmitLabel();
       const input = el.q.value.trim();
-      if (input && detectPlatform(input).platform === 'search') doSearch(input);
+      if (input && routeInput(input).platform === 'search') doSearch(input);
     });
     scope.appendChild(button);
   }
@@ -119,13 +125,107 @@ function setSearchScopes() {
   syncScopes();
 }
 
-/* ---------- 下载任务 ---------- */
+/* ---------- 记录 ---------- */
 const tasks = [];
-const taskEls = new Map(); // t.id → DOM 元素（原地更新，避免整块重建导致进度条闪烁）
+const taskEls = new Map();
+const recent = [];
+const ICON_LINK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 14 4-4m-6 6-1 1a3 3 0 1 1-4-4l4-4a3 3 0 0 1 4 0m2 1 1-1a3 3 0 1 1 4 4l-4 4a3 3 0 0 1-4 0"/></svg>';
+const ICON_REMOVE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+
+function selectWorkView(view) {
+  const showingRecords = view === 'records';
+  if (showingRecords) mediaPlayer?.pause();
+  el.searchView.hidden = showingRecords;
+  el.recordsView.hidden = !showingRecords;
+  el.searchViewBtn.setAttribute('aria-pressed', !showingRecords);
+  el.recordsViewBtn.setAttribute('aria-pressed', showingRecords);
+}
+
+function selectRecordTab(tab) {
+  const showingRecent = tab === 'recent';
+  el.recentPanel.hidden = !showingRecent;
+  el.downloadsPanel.hidden = showingRecent;
+  el.clearRecent.hidden = !showingRecent;
+  el.clearDownloads.hidden = showingRecent;
+  el.downloadsTab.setAttribute('aria-pressed', !showingRecent);
+  el.recentTab.setAttribute('aria-pressed', showingRecent);
+}
+
+function rememberLink(input, title, platform) {
+  const duplicate = recent.findIndex((item) => item.input === input);
+  if (duplicate >= 0) recent.splice(duplicate, 1);
+  recent.unshift({ input, title, platform, openedAt: Date.now() });
+  if (recent.length > 30) recent.pop();
+  renderRecent();
+}
+
+function renderHomeLinks() {
+  const showingRecent = recent.length > 0;
+  const links = showingRecent
+    ? recent.slice(0, 3)
+    : PLATFORMS.filter((platform) => platform.exampleTitle)
+      .map((platform) => ({ input: platform.example, title: platform.exampleTitle, platform: platform.id }));
+  const titleKey = showingRecent ? 'records.recent' : 'home.samples';
+  el.homeActionsTitle.dataset.i18n = titleKey;
+  el.homeActionsTitle.textContent = t(titleKey);
+  el.homeLinks.replaceChildren(...links.map((item) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'home-link';
+    button.dataset.pid = item.platform;
+    const icon = PLATFORM_ICONS[item.platform] || PLATFORM_ICONS.generic;
+    const source = platformName(item.platform) || t('direct.file');
+    button.innerHTML = `
+      <span class="home-link-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></span>
+      <span class="home-link-text">
+        <strong dir="auto">${esc(item.title)}</strong>
+        <span>${esc(source)}</span>
+      </span>
+      <svg class="back-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>`;
+    button.addEventListener('click', () => {
+      el.q.value = item.input;
+      syncSubmitLabel();
+      startParse(item.input, { focusDetail: true });
+    });
+    return button;
+  }));
+}
+
+function renderRecent() {
+  renderHomeLinks();
+  el.noRecent.hidden = recent.length > 0;
+  el.clearRecent.disabled = !recent.length;
+  el.recentItems.replaceChildren();
+  for (const item of recent) {
+    const row = document.createElement('div');
+    row.className = 'record-row';
+    const time = new Intl.DateTimeFormat(getLang(), { hour: 'numeric', minute: '2-digit' }).format(item.openedAt);
+    row.innerHTML = `
+      <button type="button" class="recent-open">
+        <span class="record-symbol">${ICON_LINK}</span>
+        <span class="record-text">
+          <strong dir="auto">${esc(item.title)}</strong>
+          <span>${esc(platformName(item.platform) || t('direct.file'))} · ${esc(time)}</span>
+        </span>
+      </button>
+      <button type="button" class="record-action record-remove" aria-label="${esc(t('records.remove'))} — ${esc(item.title)}">${ICON_REMOVE}</button>`;
+    row.querySelector('.recent-open').addEventListener('click', () => {
+      selectWorkView('search');
+      startParse(item.input, { keepResults: true, result: null, fromRecords: true });
+    });
+    row.querySelector('.record-remove').addEventListener('click', () => {
+      const position = recent.indexOf(item);
+      recent.splice(position, 1);
+      renderRecent();
+      (el.recentItems.children[position]?.querySelector('.record-remove') || el.recentTab).focus();
+    });
+    el.recentItems.appendChild(row);
+  }
+}
 
 function taskStatText(task) {
-  if (task.status === 'done') return t('stat.done');
-  if (task.status === 'failed') return task.error;
+  if (task.status === 'done') return [t('stat.done'), fmtBytes(task.got)].filter(Boolean).join(' · ');
+  if (task.status === 'failed') return `${t('err.dlfail')} ${task.error}`;
   if (task.status === 'canceled') return t('stat.cancel');
   const pct = task.total ? Math.min(100, (task.got / task.total) * 100) : 0;
   const amounts = task.total ? `${fmtBytes(task.got)} / ${fmtBytes(task.total)} · ${pct.toFixed(0)}%` : fmtBytes(task.got);
@@ -133,69 +233,101 @@ function taskStatText(task) {
 }
 
 function buildTaskEl(task) {
-  const div = document.createElement('div');
-  div.className = 'task';
-  div.innerHTML = `
-    <div class="task-head">
-      <div class="task-name"></div>
-      <div class="task-stat"></div>
-      <button class="task-cancel hidden" aria-label="${esc(t('task.cancel'))}"><svg viewBox="0 0 24 24" width="13" height="13"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  const row = document.createElement('div');
+  row.className = 'record-row task';
+  row.innerHTML = `
+    <span class="record-symbol">${ICON_DL}</span>
+    <div class="record-text">
+      <strong class="task-name" dir="auto"></strong>
+      <span class="task-stat"></span>
+      <div class="progress" aria-hidden="true"><div class="progress-bar"></div></div>
     </div>
-    <div class="progress"><div class="progress-bar"></div></div>`;
-  div.querySelector('.task-name').textContent = task.name;
-  div.querySelector('.task-cancel').addEventListener('click', () => task.ac.abort());
-  return div;
+    <button type="button" class="record-action task-action">${ICON_REMOVE}</button>`;
+  row.querySelector('.task-action').addEventListener('click', () => {
+    if (task.status === 'downloading') {
+      task.ac.abort();
+      return;
+    }
+    const next = row.nextElementSibling || row.previousElementSibling;
+    tasks.splice(tasks.indexOf(task), 1);
+    renderTasks();
+    (next?.querySelector('.task-action') || el.downloadsTab).focus();
+  });
+  return row;
 }
 
-function updateTaskEl(t, div) {
-  const stat = taskStatText(t);
-  const pct = t.muxing || t.status === 'done' ? 100 : (t.total ? Math.min(100, (t.got / t.total) * 100) : 0);
-  div.querySelector('.task-stat').textContent = stat;
-  const bar = div.querySelector('.progress-bar');
+function updateTaskEl(task, row) {
+  const running = task.status === 'downloading';
+  const pct = task.muxing ? 100 : (task.total ? Math.min(100, (task.got / task.total) * 100) : 0);
+  row.dataset.status = task.status;
+  row.classList.toggle('done', task.status === 'done');
+  row.querySelector('.task-name').textContent = task.name;
+  row.querySelector('.task-stat').textContent = taskStatText(task);
+  row.querySelector('.progress').hidden = !running;
+  const bar = row.querySelector('.progress-bar');
   bar.style.width = `${pct}%`;
-  bar.classList.toggle('done', t.status === 'done');
-  bar.classList.toggle('failed', t.status === 'failed');
-  bar.classList.toggle('muxing', !!t.muxing && t.status === 'downloading');
-  div.classList.toggle('done', t.status === 'done');
-  div.classList.toggle('failed', t.status === 'failed');
-  div.querySelector('.task-cancel').classList.toggle('hidden', t.status !== 'downloading');
+  bar.classList.toggle('muxing', !!task.muxing);
+  const label = `${t(running ? 'task.cancel' : 'records.remove')} — ${task.name}`;
+  const action = row.querySelector('.task-action');
+  action.title = label;
+  action.setAttribute('aria-label', label);
 }
 
 function renderTasks() {
-  const active = tasks.filter((t) => t.status === 'downloading').length;
-  const doneCount = tasks.filter((t) => t.status === 'done').length;
-  el.clearDone.classList.toggle('hidden', !doneCount);
-  el.sheetFabBadge.textContent = String(active || tasks.length);
-  el.sheetFabBadge.style.display = tasks.length ? 'grid' : 'none';
-  if (!tasks.length) {
-    el.sheet.classList.add('hidden');
-    el.sheetFab.classList.add('hidden');
-    taskEls.forEach((elm) => elm.remove());
-    taskEls.clear();
-    return;
-  }
-  if (el.sheet.classList.contains('hidden')) el.sheetFab.classList.remove('hidden');
-  // 移除已消失的任务
-  for (const [id, elm] of taskEls) {
-    if (!tasks.some((t) => t.id === id)) { elm.remove(); taskEls.delete(id); }
-  }
-  // 新任务追加；旧任务原地更新（进度条 CSS transition 不被打断）
-  for (const t of tasks) {
-    let elm = taskEls.get(t.id);
-    if (!elm) {
-      elm = buildTaskEl(t);
-      taskEls.set(t.id, elm);
-      el.tasks.appendChild(elm);
+  const active = tasks.filter((task) => task.status === 'downloading').length;
+  el.activityCount.textContent = String(active);
+  el.activityCount.hidden = !active;
+  el.clearDownloads.disabled = tasks.length === active;
+  el.noDownloads.hidden = Boolean(tasks.length);
+  for (const [task, row] of taskEls) {
+    if (!tasks.includes(task)) {
+      row.remove();
+      taskEls.delete(task);
     }
-    updateTaskEl(t, elm);
+  }
+  for (const task of tasks) {
+    let row = taskEls.get(task);
+    if (!row) {
+      row = buildTaskEl(task);
+      taskEls.set(task, row);
+      el.tasks.prepend(row);
+    }
+    updateTaskEl(task, row);
   }
 }
-el.clearDone.addEventListener('click', () => {
-  for (let i = tasks.length - 1; i >= 0; i--) if (tasks[i].status === 'done') tasks.splice(i, 1);
+
+function queueTask(task) {
+  tasks.unshift(task);
   renderTasks();
-});
-el.hideSheet.addEventListener('click', () => { el.sheet.classList.add('hidden'); el.sheetFab.classList.remove('hidden'); el.sheetFab.focus(); });
-el.sheetFab.addEventListener('click', () => { el.sheet.classList.remove('hidden'); el.sheetFab.classList.add('hidden'); el.hideSheet.focus(); });
+  toast(t('records.started'));
+}
+
+function setupRecords() {
+  renderHomeLinks();
+  el.searchViewBtn.addEventListener('click', () => selectWorkView('search'));
+  el.recordsViewBtn.addEventListener('click', () => {
+    if (tasks.some((task) => task.status === 'downloading')) selectRecordTab('downloads');
+    selectWorkView('records');
+  });
+  el.downloadsTab.addEventListener('click', () => selectRecordTab('downloads'));
+  el.recentTab.addEventListener('click', () => selectRecordTab('recent'));
+  el.clearDownloads.addEventListener('click', () => {
+    for (let i = tasks.length - 1; i >= 0; i--) {
+      if (tasks[i].status !== 'downloading') tasks.splice(i, 1);
+    }
+    renderTasks();
+    el.downloadsTab.focus();
+  });
+  el.clearRecent.addEventListener('click', () => {
+    recent.length = 0;
+    renderRecent();
+    el.recentTab.focus();
+  });
+  document.addEventListener('langchange', () => {
+    renderTasks();
+    renderRecent();
+  });
+}
 
 let progressTick = 0;
 /**
@@ -205,14 +337,11 @@ let progressTick = 0;
  */
 async function startDownload({ name, ext, url, sizeHint, fileHandle: presetHandle, direct, fmt, refUrl }) {
   const task = {
-    id: Date.now() + Math.random(), name: sanitizeFilename(name, ext),
+    name: sanitizeFilename(name, ext),
     url, status: 'downloading', got: 0, total: sizeHint || 0, bps: 0,
     ac: new AbortController(), refUrl, fmt,
   };
-  tasks.unshift(task);
-  renderTasks();
-  el.sheet.classList.remove('hidden');
-  el.sheetFab.classList.add('hidden');
+  queueTask(task);
 
   for (let attempt = 0; ; attempt++) {
     try {
@@ -285,13 +414,10 @@ async function startCombinedDownload({ info, videoFmt }) {
   if (total > 800 * 1048576) { toast(t('err.toobig'), true); return; }
 
   const task = {
-    id: Date.now() + Math.random(), name, status: 'downloading', phaseLabel: t('task.prep'),
+    name, status: 'downloading', phaseLabel: t('task.prep'),
     got: 0, total, bps: 0, muxing: false, ac: new AbortController(),
   };
-  tasks.unshift(task);
-  renderTasks();
-  el.sheet.classList.remove('hidden');
-  el.sheetFab.classList.add('hidden');
+  queueTask(task);
 
   // 文件选择器必须在用户手势内立即触发（下载/合成耗时会耗尽 activation）。
   // 任何 picker 失败（SecurityError=无手势环境、AbortError=webview 拒绝）都降级 blob 下载，
@@ -356,7 +482,7 @@ function renderSkeletons(n = 8) {
   el.grid.innerHTML = '';
   for (let i = 0; i < n; i++) {
     el.grid.insertAdjacentHTML('beforeend',
-      `<div class="skel"><div class="skel-thumb"></div><div class="skel-line"></div><div class="skel-line"></div></div>`);
+      `<div class="skel" aria-hidden="true"><span class="skel-thumb"></span><span class="skel-line"></span></div>`);
   }
 }
 
@@ -377,10 +503,10 @@ async function doSearch(query) {
   const signal = newRequest();
   hideBanner();
   el.resultsSection.classList.remove('hidden');
-  el.mediaSection.classList.add('hidden');
+  resetDetail();
   el.resultCount.textContent = '';
   renderSkeletons();
-  el.resultsSection.scrollIntoView({ block: 'start' });
+  el.grid.scrollTop = 0;
   try {
     const items = await searchPlatform(searchScope, query, signal);
     if (signal.aborted) return;
@@ -391,17 +517,23 @@ async function doSearch(query) {
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'card';
+      card.setAttribute('aria-pressed', 'false');
       const ref = it.refUrl || `https://www.youtube.com/watch?v=${it.videoId}`;
       card.innerHTML = `
         <span class="card-thumb">
           ${imageMarkup(it.thumb, !it.platform || it.platform === 'youtube' ? it.videoId : '')}
-          ${it.duration ? `<span class="card-dur">${esc(it.duration)}</span>` : ''}
         </span>
         <span class="card-body">
           <span class="card-title" dir="auto">${esc(it.title)}</span>
-          <span class="card-meta" dir="auto">${esc(it.author)}${it.views ? ` · ${esc(it.views)}` : ''}</span>
+          <span class="card-meta" dir="auto">${esc(it.author)}</span>
+        </span>
+        <span class="card-end">
+          ${it.duration ? `<span class="card-dur">${esc(it.duration)}</span>` : ''}
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
         </span>`;
-      card.addEventListener('click', () => startParse(ref, { keepResults: true }));
+      card.addEventListener('click', (event) => {
+        startParse(ref, { keepResults: true, result: card, fromRecords: false, focusDetail: event.detail === 0 });
+      });
       el.grid.appendChild(card);
     }
   } catch (e) {
@@ -420,14 +552,61 @@ function friendlyError(error, fallback) {
 }
 
 /* ---------- 解析面板 ---------- */
-function renderMediaLoading() {
-  el.mediaSection.classList.remove('hidden');
+const narrowLayout = matchMedia('(max-width: 820px)');
+let selectedResult;
+let returnToRecords = false;
+let savedResultScroll = 0;
+let mediaPlayer;
+
+function clearPlayer() {
+  mediaPlayer?.destroy();
+  mediaPlayer = undefined;
+}
+
+function resetDetail() {
+  clearPlayer();
+  selectedResult?.setAttribute('aria-pressed', 'false');
+  selectedResult = null;
+  returnToRecords = false;
+  el.searchView.classList.remove('has-detail');
+  el.detailHead.hidden = true;
+  el.mediaScroll.hidden = true;
+  el.mediaCard.replaceChildren();
+}
+
+function showDetail(result, fromRecords, focusDetail) {
+  clearPlayer();
+  if (!el.searchView.classList.contains('has-detail')) savedResultScroll = el.grid.scrollTop;
+  if (result !== undefined) {
+    selectedResult?.setAttribute('aria-pressed', 'false');
+    selectedResult = result;
+    selectedResult?.setAttribute('aria-pressed', 'true');
+  }
+  returnToRecords = fromRecords;
+  el.searchView.classList.add('has-detail');
+  el.detailHead.hidden = false;
+  el.mediaScroll.hidden = false;
   el.mediaCard.innerHTML = `
     <div class="media-loading" role="status">
       <div class="skel-block"></div><div class="skel-block short"></div>
-      <p>${esc(t("parse.loading"))}</p>
+      <p>${esc(t('parse.loading'))}</p>
     </div>`;
-  el.mediaSection.scrollIntoView({ block: 'start' });
+  el.mediaScroll.scrollTop = 0;
+  if (narrowLayout.matches || fromRecords || focusDetail) el.closeDetail.focus({ preventScroll: true });
+}
+
+function closeDetail() {
+  currentRequest?.abort();
+  const previousResult = selectedResult;
+  const fromRecords = returnToRecords;
+  resetDetail();
+  if (narrowLayout.matches) el.grid.scrollTop = savedResultScroll;
+  if (fromRecords) {
+    selectWorkView('records');
+    el.recentTab.focus();
+  } else {
+    (previousResult || el.q).focus({ preventScroll: true });
+  }
 }
 
 const ICON_AUDIO = `<svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18"><path d="M9 18V6l10-2v11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="16.5" cy="15" r="2.5" fill="currentColor"/></svg>`;
@@ -492,6 +671,7 @@ function renderMediaPanel(info) {
       ${videoRows ? `<h3 class="fmt-group-title">${esc(t('group.video'))}</h3><div class="fmt-rows">${videoRows}</div>` : ''}
       ${imageRows ? `<h3 class="fmt-group-title">${esc(t('group.images'))}</h3><div class="fmt-rows">${imageRows}</div>` : ''}
     </div>`;
+  mediaPlayer = mountPlayer(el.mediaCard, info);
   el.mediaCard.querySelectorAll('button[data-itag]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const itag = btn.dataset.itag; // 平台 itag 可能是数字(YT)或字符串(SC preset)
@@ -606,18 +786,24 @@ function renderPlaylistPanel(pl) {
   $('plAll')?.addEventListener('click', () => downloadAllPlaylist(pl, $('plAll')));
 }
 
-async function startParse(input, { keepResults = false } = {}) {
+async function startParse(input, { keepResults = false, result, fromRecords = returnToRecords, focusDetail = false } = {}) {
   const signal = newRequest();
   hideBanner();
-  if (!keepResults) el.resultsSection.classList.add('hidden');
-  renderMediaLoading();
+  if (!keepResults) {
+    el.resultsSection.classList.add('hidden');
+    resetDetail();
+    fromRecords = false;
+  }
+  showDetail(result, fromRecords, focusDetail);
   try {
     const res = await resolveInput(input, signal);
     if (signal.aborted) return;
     if (res.kind === 'video') {
       renderMediaPanel(res.info);
+      rememberLink(input, res.info.title, res.info.platform);
     } else if (res.kind === 'playlist') {
       renderPlaylistPanel(res.playlist);
+      rememberLink(input, res.playlist.title || t('pl.untitled'), res.playlist.platform);
     } else if (res.kind === 'direct') {
       el.mediaCard.innerHTML = `
         <div class="media-top">
@@ -627,28 +813,37 @@ async function startParse(input, { keepResults = false } = {}) {
             <button class="btn btn-primary" id="directDl">${ICON_DL} ${esc(t('direct.dl'))}</button>
           </div>
         </div>`;
+      mediaPlayer = mountPlayer(el.mediaCard, directPlaybackInfo(res.filename, res.url));
       $('directDl').addEventListener('click', () =>
         startDownload({ name: res.filename, url: res.url, direct: true }));
+      rememberLink(input, res.filename);
     }
   } catch (e) {
     if (signal.aborted) return;
-    el.mediaSection.classList.add('hidden');
-    showBanner(friendlyError(e, t('err.parse')));
+    el.mediaCard.innerHTML = `<p class="detail-error" role="alert">${esc(friendlyError(e, t('err.parse')))}</p>`;
   }
 }
 
 /* ---------- 主入口 ---------- */
+function routeInput(input) {
+  const route = detectPlatform(input);
+  // A plain term can look like a YouTube video ID. Honor the selected search platform.
+  if (searchScope !== 'youtube' && route.platform === 'youtube' && /^[\w-]{11}$/.test(input)) {
+    return { platform: 'search' };
+  }
+  return route;
+}
 function syncSubmitLabel() {
-  const platform = detectPlatform(el.q.value).platform;
+  const platform = routeInput(el.q.value.trim()).platform;
   el.go.textContent = t(platform && platform !== 'search' ? 'parse.action' : 'tab.search');
 }
 function onSubmit() {
   const input = el.q.value.trim();
   if (!input) return;
-  const platform = detectPlatform(input);
+  const platform = routeInput(input);
   if (platform.platform === 'facebook') {
     newRequest();
-    el.mediaSection.classList.add('hidden');
+    resetDetail();
     el.resultsSection.classList.add('hidden');
     showBanner(t(platform.messageKey));
   } else if (platform.platform === 'search') {
@@ -665,6 +860,111 @@ function renderGuide() {
       <h3>${esc(t(`guide.s${number}t`))}</h3>
       <p>${esc(t(`guide.s${number}d`)).replace(/((?:chrome|edge):\/\/extensions|extension\.zip)/g, '<code dir="ltr">$1</code>')}</p>
     </li>`).join('');
+}
+
+/* The ZIP is saved by the browser. Only a reload can change the installed version. */
+function setupUpgrade() {
+  const current = chrome.runtime.getManifest().version;
+  const notice = $('updateBanner');
+  const dialog = $('updateDialog');
+  const link = $('updateLink');
+  const manager = $('openManager');
+  const error = $('updateError');
+  const managerUrl = /Edg\//.test(navigator.userAgent) ? 'edge://extensions/' : 'chrome://extensions/';
+  $('installedVersion').textContent = $('oldVersion').textContent = 'v' + current;
+  $('installedVersion').hidden = false;
+  let release = null;
+  let pending = null;
+  let requested = false;
+
+  function render() {
+    notice.hidden = !release;
+    if (!release) {
+      if (dialog.open) dialog.close();
+      link.removeAttribute('href');
+      return;
+    }
+    const title = t('update.title').replace('{version}', release.version);
+    $('updateHeading').textContent = $('updateTitle').textContent = title;
+    $('newVersion').textContent = 'v' + release.version;
+    link.href = release.zip;
+    const busy = Boolean(pending);
+    link.textContent = t(busy ? 'update.busy' : requested ? 'update.again' : 'update.download');
+    link.setAttribute('aria-disabled', String(busy));
+    link.classList.toggle('btn-primary', !requested);
+    link.classList.toggle('btn-ghost', requested);
+    dialog.classList.toggle('requested', requested);
+    manager.hidden = !requested;
+    $('laterUpdate').hidden = requested;
+  }
+
+  function cancelRequest() {
+    pending?.abort();
+    pending = null;
+    error.hidden = true;
+  }
+  dialog.addEventListener('close', () => {
+    cancelRequest();
+    render();
+  });
+  notice.addEventListener('click', () => dialog.showModal());
+  for (const button of [$('dismissUpdate'), $('laterUpdate')]) {
+    button.addEventListener('click', () => dialog.close());
+  }
+  manager.addEventListener('click', async () => {
+    try {
+      await chrome.tabs.create({ url: managerUrl });
+    } catch {
+      error.textContent = managerUrl;
+      error.hidden = false;
+    }
+  });
+  link.addEventListener('click', async (event) => {
+    event.preventDefault();
+    if (!release || pending) return;
+    const request = new AbortController();
+    const timeout = setTimeout(() => request.abort(), 120000);
+    pending = request;
+    error.hidden = true;
+    render();
+    try {
+      const response = await fetch(release.zip, {
+        credentials: 'omit', cache: 'no-store', redirect: 'error', signal: request.signal,
+      });
+      if (!response.ok) throw new Error('Package unavailable');
+      const blob = await response.blob();
+      // Our build produces unannotated ZIPs. Reject HTML error pages and truncated transfers.
+      if (await blob.slice(0, 4).text() !== 'PK\x03\x04' || await blob.slice(-22, -18).text() !== 'PK\x05\x06') {
+        throw new Error('Unexpected archive format');
+      }
+      if (request !== pending || !dialog.open) return;
+      const save = document.createElement('a');
+      save.href = URL.createObjectURL(blob);
+      save.download = link.download;
+      save.click();
+      setTimeout(() => URL.revokeObjectURL(save.href), 60000);
+      requested = true;
+    } catch {
+      if (request !== pending || !dialog.open) return;
+      error.textContent = t('update.error');
+      error.hidden = false;
+    } finally {
+      clearTimeout(timeout);
+      if (request === pending) {
+        pending = null;
+        render();
+        if (dialog.open && requested && error.hidden) manager.focus();
+      }
+    }
+  });
+  document.addEventListener('langchange', render);
+  watchForUpdate(UPDATE_URL, current, (next) => {
+    if (release?.zip === next?.zip) return;
+    cancelRequest();
+    release = next;
+    requested = false;
+    render();
+  });
 }
 
 function setupLanguageMenu() {
@@ -708,13 +1008,10 @@ function setupLanguageMenu() {
 /** Dailymotion 等 TS 流：分段拼接 → ffmpeg 转封装 MP4 → 保存 */
 async function startTsDownload({ info, fmt }) {
   const tsk = {
-    id: Date.now() + Math.random(), name: sanitizeFilename(info.title, 'mp4'), status: 'downloading',
+    name: sanitizeFilename(info.title, 'mp4'), status: 'downloading',
     phaseLabel: t('task.prep'), got: 0, total: fmt.size || 0, bps: 0, muxing: false, ac: new AbortController(),
   };
-  tasks.unshift(tsk);
-  renderTasks();
-  el.sheet.classList.remove('hidden');
-  el.sheetFab.classList.add('hidden');
+  queueTask(tsk);
   let fileHandle = null;
   if (window.showSaveFilePicker) {
     try { fileHandle = await window.showSaveFilePicker({ suggestedName: tsk.name }); }
@@ -781,12 +1078,13 @@ document.addEventListener('langchange', renderChips);
 
 if (IS_EXT) {
   $('guideBtn').hidden = true;
+  $('workNav').hidden = false;
   $('landing').hidden = true;
   $('workspace').hidden = false;
+  document.body.classList.add('extension-mode');
   setSearchScopes();
-  new ResizeObserver(() => {
-    document.documentElement.style.setProperty('--download-sheet-height', `${el.sheet.offsetHeight}px`);
-  }).observe(el.sheet);
+  setupRecords();
+  el.closeDetail.addEventListener('click', closeDetail);
   el.q.addEventListener('input', syncSubmitLabel);
   document.addEventListener('langchange', syncSubmitLabel);
   $('searchForm').addEventListener('submit', (event) => {
@@ -794,20 +1092,7 @@ if (IS_EXT) {
     onSubmit();
   });
 
-  const updateBanner = $('updateBanner');
-  let latestVersion;
-  function renderUpdate() {
-    if (latestVersion) $('updateTitle').textContent = t('update.title').replace('{version}', latestVersion.version);
-  }
-  watchForUpdate(UPDATE_URL, chrome.runtime.getManifest().version, (release) => {
-    latestVersion = release;
-    updateBanner.classList.toggle('hidden', !release);
-    if (release) {
-      $('updateLink').href = release.zip;
-      renderUpdate();
-    }
-  });
-  document.addEventListener('langchange', renderUpdate);
+  setupUpgrade();
 
   const url = new URL(location.href);
   const input = url.searchParams.get('url') || url.searchParams.get('q');

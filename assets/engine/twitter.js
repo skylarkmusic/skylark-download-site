@@ -3,7 +3,7 @@
  * 路线（2026-11-05 实测）：syndication tweet-result API（经中转，元数据小流量）
  * 媒体：video.twimg.com 回显 Origin → 浏览器直连下载
  */
-import { relayFetch, relayJson, canonicalizeUrl } from './relay.js?v=1795926099';
+import { relayFetch, relayJson, canonicalizeUrl } from './relay.js?v=1798085256';
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 

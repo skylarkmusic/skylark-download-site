@@ -6,7 +6,7 @@
  *     登录则可拿登录可见内容）→ 直连 CDN。业界扩展（Video DownloadHelper 等）同做法
  *   · 网页模式：媒体 CDN 需 challenge cookie（JS 求解，yt-dlp 用 Python 实现），无解 → 友好报错引导装扩展
  */
-import { extDirect, canonicalizeUrl, IS_EXT } from './relay.js?v=1795926099';
+import { extDirect, canonicalizeUrl, IS_EXT } from './relay.js?v=1798085256';
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 

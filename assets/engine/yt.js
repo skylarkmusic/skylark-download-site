@@ -9,8 +9,8 @@
  *
  * 已知边界：个别视频（如 jNQXAC9IVRw）被针对性风控 LOGIN_REQUIRED —— 站点侧给出友好提示。
  */
-import { relayFetch, relayText, relayJson } from './relay.js?v=1795926099';
-import { extractEmbeddedJson, collectDeep } from './json-extract.js?v=1795926099';
+import { relayFetch, relayText, relayJson } from './relay.js?v=1798085256';
+import { extractEmbeddedJson, collectDeep } from './json-extract.js?v=1798085256';
 
 const EP_PLAYER = 'https://www.youtube.com/youtubei/v1/player?prettyPrint=false';
 const EP_BROWSE = 'https://www.youtube.com/youtubei/v1/browse?prettyPrint=false';
@@ -223,9 +223,23 @@ function humanSize(n) {
   return `${Math.round(n / 1024)} KB`;
 }
 
+function indexedPlayback(format) {
+  const codecs = format.mimeType?.match(/codecs="([^"]+)"/)?.[1];
+  const byteRange = (range) => {
+    if (!range || !/^\d+$/.test(range.start) || !/^\d+$/.test(range.end)) return '';
+    return Number(range.start) <= Number(range.end) ? `${range.start}-${range.end}` : '';
+  };
+  const initialization = byteRange(format.initRange);
+  const index = byteRange(format.indexRange);
+  return codecs && initialization && index
+    ? { codecs, initialization, index, bandwidth: Number(format.bitrate) || 1, width: Number(format.width) || 0 }
+    : undefined;
+}
+
 function normalize(j, videoId) {
   const vd = j.videoDetails || {};
   const st = j.streamingData || {};
+  const progressiveItags = new Set((st.formats || []).map((f) => Number(f.itag)));
   // contentLength/itag 在 InnerTube JSON 里是字符串（尤其 watchpage 降级链来源），统一数字化
   const all = [...(st.formats || []), ...(st.adaptiveFormats || [])]
     .filter((f) => f.url && !f.signatureCipher && !f.cipher)
@@ -245,6 +259,7 @@ function normalize(j, videoId) {
       size: f.contentLength,
       sizeText: humanSize(f.contentLength),
       url: f.url,
+      playback: indexedPlayback(f),
     }));
   const video = dedup(all
     .filter((f) => String(f.mimeType || '').startsWith('video'))
@@ -260,8 +275,9 @@ function normalize(j, videoId) {
       size: f.contentLength,
       sizeText: humanSize(f.contentLength),
       url: f.url,
+      playback: indexedPlayback(f),
       // 注意：adaptive 视频流不含音轨
-      muted: !(st.formats || []).length,
+      muted: !progressiveItags.has(f.itag),
     }));
   const thumbs = vd.thumbnail?.thumbnails || [];
   const thumb = thumbs.length
@@ -271,6 +287,7 @@ function normalize(j, videoId) {
     platform: 'youtube',
     videoId,
     title: vd.title || '',
+    refUrl: `https://www.youtube.com/watch?v=${videoId}`,
     author: vd.author || '',
     durationSec: Number(vd.lengthSeconds) || 0,
     views: Number(vd.viewCount) || 0,

@@ -5,7 +5,7 @@
  *   自动携带用户在目标站点的 cookie（登录平台/风控 cookie 的业界标准做法）；
  *   x-relay-ua/cookie 头剥离（扩展 fetch 禁改 UA/Cookie，实测 VISIONOS 用原生 Chrome UA 可行）
  */
-import { RELAY_URLS, IS_EXT } from '../config.js?v=1795926099';
+import { RELAY_URLS, IS_EXT } from '../config.js?v=1798085256';
 
 export { IS_EXT }; // 供引擎模块统一从此处取模式标记
 
