@@ -6,7 +6,7 @@
  *   init(EXT-X-MAP) + 分段顺序拼接 = 合法 m4a，无需转封装
  * - 搜索：api-v2 search/tracks
  */
-import { relayFetch, relayText, relayJson, canonicalizeUrl } from './relay.js?v=1798085256';
+import { relayFetch, relayText, relayJson, canonicalizeUrl } from './relay.js?v=1798157445';
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 const API = 'https://api-v2.soundcloud.com';

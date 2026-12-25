@@ -2,7 +2,7 @@
  * 通用抽取器（T2 路线第一步）：任意网页 → og:video/og:audio/video[src]/source[src]/audio[src]
  * 过滤规则：仅接受"媒体直链"（扩展名判定），排除 player/embed 类 URL
  */
-import { relayText, canonicalizeUrl } from './relay.js?v=1798085256';
+import { relayText, canonicalizeUrl } from './relay.js?v=1798157445';
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 

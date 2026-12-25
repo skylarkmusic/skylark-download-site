@@ -8,4 +8,4 @@ export const RELAY_URLS = isNode
   : [];
 export const RELAY_URL = RELAY_URLS[0] || '';
 
-export const UPDATE_URL = 'https://dl.guchaai.com/ext-version.json';
+export const UPDATE_URL = 'https://skylark.guchaai.com/ext-version.json';

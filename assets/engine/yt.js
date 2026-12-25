@@ -9,8 +9,8 @@
  *
  * 已知边界：个别视频（如 jNQXAC9IVRw）被针对性风控 LOGIN_REQUIRED —— 站点侧给出友好提示。
  */
-import { relayFetch, relayText, relayJson } from './relay.js?v=1798085256';
-import { extractEmbeddedJson, collectDeep } from './json-extract.js?v=1798085256';
+import { relayFetch, relayText, relayJson } from './relay.js?v=1798157445';
+import { extractEmbeddedJson, collectDeep } from './json-extract.js?v=1798157445';
 
 const EP_PLAYER = 'https://www.youtube.com/youtubei/v1/player?prettyPrint=false';
 const EP_BROWSE = 'https://www.youtube.com/youtubei/v1/browse?prettyPrint=false';

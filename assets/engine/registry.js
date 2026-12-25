@@ -2,14 +2,14 @@
  * 平台路由表 —— 输入 → 引擎
  * 状态（2026-11-05 探针实测）：live=可解析可下载 / limited=平台风控或需登录（诚实标注）
  */
-import { getVideoId, getPlaylistId, resolveVideo, resolvePlaylist } from './yt.js?v=1798085256';
-import { resolveSoundCloud, searchSoundCloud } from './soundcloud.js?v=1798085256';
-import { getTweetId, resolveTweet } from './twitter.js?v=1798085256';
-import { resolveGeneric } from './generic.js?v=1798085256';
-import { resolveTikTok } from './tiktok.js?v=1798085256';
-import { resolveDailymotion, searchDailymotion } from './dailymotion.js?v=1798085256';
-import { resolveInstagram } from './instagram.js?v=1798085256';
-import { IS_EXT } from '../config.js?v=1798085256';
+import { getVideoId, getPlaylistId, resolveVideo, resolvePlaylist } from './yt.js?v=1798157445';
+import { resolveSoundCloud, searchSoundCloud } from './soundcloud.js?v=1798157445';
+import { getTweetId, resolveTweet } from './twitter.js?v=1798157445';
+import { resolveGeneric } from './generic.js?v=1798157445';
+import { resolveTikTok } from './tiktok.js?v=1798157445';
+import { resolveDailymotion, searchDailymotion } from './dailymotion.js?v=1798157445';
+import { resolveInstagram } from './instagram.js?v=1798157445';
+import { IS_EXT } from '../config.js?v=1798157445';
 
 export const PLATFORMS = [
   { id: 'youtube', name: 'YouTube', status: 'live', search: true, example: 'https://www.youtube.com/watch?v=jNQXAC9IVRw', exampleTitle: 'Me at the zoo' },
