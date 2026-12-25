@@ -8,7 +8,7 @@
  *         → downloadHls 拼接 .ts → ffmpeg.wasm -c copy 转封装 .mp4
  * - 网页模式：不支持（中转已下线 + DM 域名在部分网络不可达），引导装扩展
  */
-import { relayFetch, canonicalizeUrl, IS_EXT } from './relay.js?v=1798157445';
+import { relayFetch, canonicalizeUrl, IS_EXT } from './relay.js?v=1798162871';
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 const API = 'https://api.dailymotion.com';

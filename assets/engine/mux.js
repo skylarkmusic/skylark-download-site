@@ -8,7 +8,7 @@
  *   直驱 @ffmpeg/core（该路径已在 WKWebView 实测走通：importScripts→factory→core-ready）
  * - 合成用 -c copy（只封装不转码），秒级完成；引擎 ~31MB 从公共 CDN 懒加载，HTTP 缓存后无感
  */
-import { downloadToBufferChunked } from './download.js?v=1798157445';
+import { downloadToBufferChunked } from './download.js?v=1798162871';
 
 // 引擎文件随包分发（CWS 政策：扩展禁止远程托管代码）——本地路径，网页/扩展双模式通用
 const LOAD_TIMEOUT_MS = 150000;

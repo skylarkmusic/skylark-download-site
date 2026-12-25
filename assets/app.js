@@ -3,15 +3,15 @@
  * 状态机: idle → searching | parsing → results | media → downloading
  * 网页提供安装入口，扩展提供搜索、解析和下载。
  */
-import { PLATFORMS, detectPlatform, resolveInput, searchPlatform } from './engine/registry.js?v=1798157445';
-import { expandHlsPlan } from './engine/soundcloud.js?v=1798157445';
-import { IS_EXT, UPDATE_URL } from './config.js?v=1798157445';
-import { watchForUpdate } from './updates.js?v=1798157445';
-import { t, getLang, setLang, listLangs, applyI18n } from './i18n.js?v=1798157445';
-import { mountPlayer } from './player.js?v=1798157445';
-import { directPlaybackInfo } from './engine/playback.js?v=1798157445';
-import { downloadMedia, downloadMediaToBlob, downloadHls, sanitizeFilename } from './engine/download.js?v=1798157445';
-import { muxVideoAudio, pickAudioForVideo, combinedExtFor, remuxToMp4 } from './engine/mux.js?v=1798157445';
+import { PLATFORMS, detectPlatform, resolveInput, searchPlatform } from './engine/registry.js?v=1798162871';
+import { expandHlsPlan } from './engine/soundcloud.js?v=1798162871';
+import { IS_EXT, UPDATE_URL } from './config.js?v=1798162871';
+import { watchForUpdate } from './updates.js?v=1798162871';
+import { t, getLang, setLang, listLangs, applyI18n } from './i18n.js?v=1798162871';
+import { mountPlayer } from './player.js?v=1798162871';
+import { directPlaybackInfo } from './engine/playback.js?v=1798162871';
+import { downloadMedia, downloadMediaToBlob, downloadHls, sanitizeFilename } from './engine/download.js?v=1798162871';
+import { muxVideoAudio, pickAudioForVideo, combinedExtFor, remuxToMp4 } from './engine/mux.js?v=1798162871';
 
 const PLATFORM_ICONS = {
   youtube: '<path d="M21.6 7.2a3 3 0 0 0-2.1-2.1C17.6 4.6 12 4.6 12 4.6s-5.6 0-7.5.5a3 3 0 0 0-2.1 2.1A31 31 0 0 0 2 12a31 31 0 0 0 .4 4.8 3 3 0 0 0 2.1 2.1c1.9.5 7.5.5 7.5.5s5.6 0 7.5-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 22 12a31 31 0 0 0-.4-4.8ZM10 15.3V8.7l5.7 3.3Z"/>',

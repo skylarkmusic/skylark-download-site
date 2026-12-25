@@ -5,7 +5,7 @@
  *   —— 业界扩展标准做法
  * - 网页模式：api 通常要求登录 → 友好报错引导装扩展
  */
-import { relayFetch, relayText, canonicalizeUrl, IS_EXT } from './relay.js?v=1798157445';
+import { relayFetch, relayText, canonicalizeUrl, IS_EXT } from './relay.js?v=1798162871';
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 const IG_APP_ID = '936619743392459'; // instagram.com web 官方 app id（公开常量）

@@ -5,7 +5,7 @@
  * - 桌面 Chrome/Edge: File System Access API 流式写盘；其他 blob 合并
  * - 恒带 Range 头（YT CDN 对无 Range 降速）；慢速自动重连；403 → URL_EXPIRED（上层重解析）
  */
-import { relayFetch } from './relay.js?v=1798157445';
+import { relayFetch } from './relay.js?v=1798162871';
 
 export function parseClen(url) {
   try { return Number(new URL(url).searchParams.get('clen')) || 0; } catch { return 0; }
